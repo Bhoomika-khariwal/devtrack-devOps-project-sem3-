@@ -343,6 +343,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let questions = [];
   let index = 0;
   let score = 0;
+  let savedAnswers = [];
   let selected = null;
   let checked = false;
 
@@ -368,6 +369,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     index = 0;
     score = 0;
+    savedAnswers = [];
     panel.hidden = false;
     result.hidden = true;
     showQuestion();
@@ -422,6 +424,7 @@ document.addEventListener("DOMContentLoaded", () => {
     checked = true;
     const current = questions[index];
     const chosen = current.shuffledOptions[selected];
+    savedAnswers.push({question: current.q, answer: chosen.label});
 
     if (chosen.correct) {
       score++;
@@ -466,6 +469,22 @@ document.addEventListener("DOMContentLoaded", () => {
       resultMessage.textContent =
         "Review the lessons, then try another set of questions.";
     }
+    // The server grades all eight submitted answers and awards one-time XP.
+    let saveStatus = result.querySelector('.dtc-quiz-save-status');
+    if (!saveStatus) {
+      saveStatus = document.createElement('p');
+      saveStatus.className = 'dtc-quiz-save-status';
+      saveStatus.setAttribute('aria-live', 'polite');
+      result.appendChild(saveStatus);
+    }
+    saveStatus.textContent = 'Saving your quiz result...';
+    window.DevTrackSync.submitQuiz('cicd', savedAnswers)
+      .then(data => {
+        saveStatus.textContent = `Saved to your account: ${data.score}/${data.total_questions}. Total XP: ${data.total_xp}.`;
+      })
+      .catch(error => {
+        saveStatus.textContent = `Could not save quiz: ${error.message}. Try the quiz again.`;
+      });
   }
 
   submit.addEventListener("click", checkAnswer);
