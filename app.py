@@ -238,6 +238,10 @@ from progress_api import progress_bp
 
 app.register_blueprint(progress_bp)
 
+from progress_features import activity_bp
+app.register_blueprint(activity_bp)
+
+
 # ========================================
 # STUDENT PROGRESS DASHBOARD PAGE
 # ========================================

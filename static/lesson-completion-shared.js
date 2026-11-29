@@ -154,7 +154,7 @@
           </p>
         </div>
         <span class="dtc-demo-tag">
-          DEMO ONLY
+          SAVED PROGRESS
         </span>
       </div>
 
@@ -184,15 +184,9 @@
       </p>
 
       <p class="dtc-warning">
-        Demo mode: progress is not saved and will
-        reset when you refresh the page.
+        Loading your saved lesson progress...
       </p>
 
-      <button type="button"
-              class="dtc-reset"
-              data-dtc-reset>
-        Reset Demo Progress
-      </button>
     `;
 
     // Place overview before first required section.
@@ -276,19 +270,21 @@
         status: status
       });
 
-      button.addEventListener(
-        "click",
-        function () {
-
-          if (completedLessons.has(sectionKey)) {
-            completedLessons.delete(sectionKey);
-          } else {
-            completedLessons.add(sectionKey);
-          }
-
+      button.addEventListener("click", async function () {
+        const shouldComplete = !completedLessons.has(sectionKey);
+        button.disabled = true;
+        try {
+          await window.DevTrackSync.saveLesson(moduleId, sectionKey, shouldComplete);
+          if (shouldComplete) completedLessons.add(sectionKey);
+          else completedLessons.delete(sectionKey);
+          overview.querySelector('.dtc-warning').textContent = 'Progress saved to your account.';
           updateTracker();
+        } catch (error) {
+          overview.querySelector('.dtc-warning').textContent = `Could not save: ${error.message}`;
+        } finally {
+          button.disabled = false;
         }
-      );
+      });
     });
 
     // Update counts and completion states.
@@ -342,18 +338,17 @@
       });
     }
 
-    // Reset demo.
-    overview.querySelector(
-      "[data-dtc-reset]"
-    ).addEventListener(
-      "click",
-      function () {
-        completedLessons.clear();
-        updateTracker();
-      }
-    );
-
     updateTracker();
+    window.DevTrackSync.getLessons(moduleId)
+      .then(data => {
+        completedLessons.clear();
+        for (const key of data.completed_sections || []) completedLessons.add(key);
+        updateTracker();
+        overview.querySelector('.dtc-warning').textContent = 'Progress saved to your account.';
+      })
+      .catch(error => {
+        overview.querySelector('.dtc-warning').textContent = `Could not load saved progress: ${error.message}`;
+      });
 
     console.log(
       `DevTrack ${moduleId} tracker ready:`,

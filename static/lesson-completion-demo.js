@@ -35,7 +35,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const sectionName =
       heading.textContent.trim() + " " + (section.id || "");
 
-    return !excludedTopics.test(sectionName);
+    return section.id !== "practice" && !excludedTopics.test(sectionName);
   });
 
   if (lessons.length === 0) {
@@ -59,7 +59,7 @@ document.addEventListener("DOMContentLoaded", function () {
         <h2>Lesson Completion Tracker</h2>
         <p>Mark each learning section after studying it.</p>
       </div>
-      <span class="dtc-demo-tag">DEMO ONLY</span>
+      <span class="dtc-demo-tag">SAVED PROGRESS</span>
     </div>
 
     <div class="dtc-numbers">
@@ -83,15 +83,9 @@ document.addEventListener("DOMContentLoaded", function () {
     </p>
 
     <p class="dtc-warning">
-      This is a temporary demonstration.
-      Progress is not saved and resets after refresh.
+      Loading your saved lesson progress...
     </p>
 
-    <button type="button"
-            class="dtc-reset"
-            id="dtc-reset">
-      Reset Demo Progress
-    </button>
   `;
 
   // Place the overview before the first lesson.
@@ -139,14 +133,20 @@ document.addEventListener("DOMContentLoaded", function () {
       status: status
     });
 
-    button.addEventListener("click", function () {
-      if (completedLessons.has(lessonId)) {
-        completedLessons.delete(lessonId);
-      } else {
-        completedLessons.add(lessonId);
+    button.addEventListener("click", async function () {
+      const shouldComplete = !completedLessons.has(lessonId);
+      button.disabled = true;
+      try {
+        await window.DevTrackSync.saveLesson('devops', lessonId, shouldComplete);
+        if (shouldComplete) completedLessons.add(lessonId);
+        else completedLessons.delete(lessonId);
+        overview.querySelector('.dtc-warning').textContent = 'Progress saved to your account.';
+        updateDisplay();
+      } catch (error) {
+        overview.querySelector('.dtc-warning').textContent = `Could not save: ${error.message}`;
+      } finally {
+        button.disabled = false;
       }
-
-      updateDisplay();
     });
   });
 
@@ -199,15 +199,17 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // Reset only temporary demonstration progress.
-  overview
-    .querySelector("#dtc-reset")
-    .addEventListener("click", function () {
-      completedLessons.clear();
-      updateDisplay();
-    });
-
   updateDisplay();
+  window.DevTrackSync.getLessons('devops')
+    .then(data => {
+      completedLessons.clear();
+      for (const key of data.completed_sections || []) completedLessons.add(key);
+      updateDisplay();
+      overview.querySelector('.dtc-warning').textContent = 'Progress saved to your account.';
+    })
+    .catch(error => {
+      overview.querySelector('.dtc-warning').textContent = `Could not load saved progress: ${error.message}`;
+    });
 
   console.log(
     "DevTrack lesson tracker ready:",
