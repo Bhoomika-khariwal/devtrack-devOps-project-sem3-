@@ -1,0 +1,63 @@
+
+name: DevTrack CI Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - integration/final-submission
+      - feature/bhoomika-final-ui
+
+  pull_request:
+    branches:
+      - main
+      - integration/final-submission
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Test DevTrack
+
+    runs-on: ubuntu-latest
+
+    env:
+      SECRET_KEY: devtrack-ci-test-key-not-for-production
+      COOKIE_SECURE: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install pytest
+
+      - name: Check Python syntax
+        run: |
+          python -m py_compile app.py
+          python -m py_compile progress_api.py
+          python -m py_compile progress_features.py
+
+      - name: Verify Flask routes
+        run: |
+          python -m flask --app app routes
+
+      - name: Run automated tests
+        run: |
+          python -m pytest -q
+
+      - name: Pipeline success
+        if: success()
+        run: echo "DevTrack CI Pipeline Passed!"
